@@ -661,6 +661,7 @@ def create_world_model_dataset(
     stride: int = 1,
     fixed_start_indices: Optional[np.ndarray] = None,
     resize_mode: str = "stretch",
+    _inherit_stats_from: Optional[WorldModelDataset] = None,
     **kwargs
 ) -> WorldModelDataset:
     """
@@ -683,6 +684,7 @@ def create_world_model_dataset(
         slice_mode: "exhaustive" (pre-compute all slices) or "random" (sample at runtime)
         stride: Stride for exhaustive mode (default: 1 for maximum coverage)
         fixed_start_indices: Fixed start frame indices for validation (for Vid2World consistency)
+        _inherit_stats_from: Dataset whose normalization stats to reuse (val reuses train's)
         **kwargs: Additional dataset-specific parameters
 
     Returns:
@@ -729,6 +731,7 @@ def create_world_model_dataset(
         stride=stride,
         fixed_start_indices=fixed_start_indices,
         resize_mode=resize_mode,
+        _inherit_stats_from=_inherit_stats_from,
     )
 
     return dataset
@@ -857,6 +860,7 @@ def create_train_val_datasets(
             stride=stride,
             fixed_start_indices=val_start_indices_array,
             resize_mode=resize_mode,
+            _inherit_stats_from=train_dataset,
             **val_kwargs
         )
     # When using separate paths, create separate data sources
@@ -899,6 +903,7 @@ def create_train_val_datasets(
             stride=stride,
             fixed_start_indices=val_start_indices_array,
             resize_mode=resize_mode,
+            _inherit_stats_from=train_dataset,
             **kwargs
         )
     # Default: use split_ratio for random split
