@@ -755,11 +755,24 @@ class GaussianDiffusion:
                 snr = _extract_into_tensor_2d(self.alphas_cumprod, t_clamped, t_clamped.shape)
                 snr = snr / (1.0 - snr).clamp(min=1e-8)
                 snr_safe = snr.clamp(min=1e-8)
-                snr_weight = th.clamp(snr_safe, max=self.snr_gamma) / snr_safe
-                # For 2D timesteps [B,F], average weight across frames
+                # Min-SNR-gamma weights the x_0 error by min(SNR, gamma). Expressed on the predicted
+                # target that is min(SNR, gamma) for x_0, min(SNR, gamma) / SNR for epsilon and
+                # min(SNR, gamma) / (SNR + 1) for v.
+                clipped_snr = th.clamp(snr_safe, max=self.snr_gamma)
+                if self.pred_name == PredName.X:
+                    snr_weight = clipped_snr
+                elif self.pred_name == PredName.EPSILON:
+                    snr_weight = clipped_snr / snr_safe
+                elif self.pred_name == PredName.V:
+                    snr_weight = clipped_snr / (snr_safe + 1.0)
+                else:
+                    raise NotImplementedError(f"Min-SNR-gamma weighting for {self.pred_name}")
                 if snr_weight.ndim > 1:
-                    snr_weight = snr_weight.mean(dim=-1)
-                terms["loss"] = terms["mse"] * snr_weight
+                    # 2D timesteps [B, F] (diffusion forcing): weight each frame's error by its own SNR
+                    frame_mse = ((target - model_output) ** 2).mean(dim=list(range(2, target.ndim)))
+                    terms["loss"] = (frame_mse * snr_weight).mean(dim=-1)
+                else:
+                    terms["loss"] = terms["mse"] * snr_weight
             else:
                 terms["loss"] = terms["mse"]
         else:
